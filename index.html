@@ -84,6 +84,7 @@ body.reading #wish{opacity:0!important;pointer-events:none}
 <div id="hint"><span>tap the card to open ✨</span></div>
 <div id="bar" class="off">
   <button class="btn" id="backBtn">↩ Back to cover</button>
+  <button class="btn" id="muteBtn">🔊 Music</button>
   <button class="btn red pulse" id="micBtn">🎤 Enable mic</button>
   <button class="btn" id="holdBtn">💨 Hold to blow</button>
   <button class="btn" id="relightBtn">🕯 Relight</button>
@@ -92,6 +93,7 @@ body.reading #wish{opacity:0!important;pointer-events:none}
 </div>
 <div id="wish">make a wish, <em id="nm"></em> 🎂✨</div>
 <canvas id="conf"></canvas>
+<audio id="song" src="song.mp3" preload="auto" loop></audio>
 <script>
 (function(){
 var NAME='Zoee';             // <- change the name shown in the wish message
@@ -101,6 +103,12 @@ var book=$('book'),bar=$('bar'),hint=$('hint'),letter=$('letter'),peek=$('peek')
 var flame=$('flame'),bend=$('flameBend'),glow=$('glow'),wish=$('wish'),meterI=document.querySelector('#meter i');
 $('nm').textContent=NAME; document.querySelector('#meter b').style.left=(THRESH*100)+'%';
 var isOpen=false, lit=true, letterUp=false;
+var song=$('song'), START_AT=35, muted=false;
+song.volume=.6;
+song.addEventListener('loadedmetadata',function(){ try{song.currentTime=START_AT}catch(e){} });
+song.addEventListener('ended',function(){ song.currentTime=START_AT; song.play().catch(function(){}); });
+function startSong(){ if(song.readyState>0 && song.currentTime<START_AT){ try{song.currentTime=START_AT}catch(e){} } var p=song.play(); if(p&&p.catch)p.catch(function(){}); }
+$('muteBtn').addEventListener('click',function(){ muted=!muted; song.muted=muted; this.textContent=muted?'🔇 Music':'🔊 Music'; });
 /* ---------- layout ---------- */
 function layout(){
   var vw=innerWidth, vh=innerHeight, availH=vh-150;
@@ -114,7 +122,7 @@ function layout(){
 }
 addEventListener('resize',layout); layout();
 /* ---------- open / close ---------- */
-function openCard(){ if(isOpen)return; isOpen=true; book.classList.add('open'); layout(); bar.classList.remove('off'); hint.classList.add('off'); }
+function openCard(){ if(isOpen)return; isOpen=true; book.classList.add('open'); layout(); bar.classList.remove('off'); hint.classList.add('off'); startSong(); }
 function closeCard(){ if(!isOpen)return; tuck(); holding=false; $('holdBtn').classList.remove('on'); isOpen=false; book.classList.remove('open'); layout(); bar.classList.add('off'); hint.classList.remove('off'); }
 $('coverFront').addEventListener('click',openCard);
 $('backBtn').addEventListener('click',closeCard);
@@ -133,7 +141,7 @@ function startMic(){
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(function(st){
     var AC=window.AudioContext||window.webkitAudioContext; ctx=new AC(); if(ctx.resume)ctx.resume();
     var src=ctx.createMediaStreamSource(st); an=ctx.createAnalyser(); an.fftSize=1024; src.connect(an);
-    buf=new Float32Array(an.fftSize); micOn=true; $('micBtn').style.display='none'; status('Mic is on — blow towards it! 💨');
+    buf=new Float32Array(an.fftSize); micOn=true; song.volume=.12; $('micBtn').style.display='none'; status('Mic is on — blow towards it! 💨');
   }).catch(function(){ status('Mic blocked — use “Hold to blow” or hold the spacebar.'); });
 }
 $('micBtn').addEventListener('click',startMic);
@@ -163,12 +171,12 @@ function frame(now){
 }
 requestAnimationFrame(frame);
 function blowOut(){
-  lit=false; blowT=0; flame.classList.add('out'); glow.classList.add('out');
+  lit=false; blowT=0; song.volume=.6; flame.classList.add('out'); glow.classList.add('out');
   var sm=document.createElement('div'); sm.className='smoke'; $('rightPage').appendChild(sm); setTimeout(function(){sm.remove()},1900);
   setTimeout(function(){ wish.classList.add('show'); confetti(); },450);
 }
 function relight(){
-  lit=true; blowT=0; bendI=0; bend.style.transform=''; flame.classList.remove('out'); glow.classList.remove('out');
+  lit=true; blowT=0; bendI=0; if(micOn)song.volume=.12; bend.style.transform=''; flame.classList.remove('out'); glow.classList.remove('out');
   wish.classList.remove('show'); stopConf();
 }
 $('relightBtn').addEventListener('click',relight);
